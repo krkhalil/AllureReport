@@ -1,0 +1,57 @@
+name: Generate Protfolio PDF
+
+on:
+  push:
+    branches:
+      - '**'
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # fetch full history so we can create commits
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.x'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install reportlab
+
+      - name: Generate protfolio PDF
+        run: |
+          python scripts/generate_pdf.py
+
+      - name: Commit and push if changed
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          # don't commit if this run was triggered by this bot to avoid loops
+          if [ "$GITHUB_ACTOR" = "github-actions[bot]" ]; then
+            echo "Triggered by bot; exit to avoid loop."
+            exit 0
+          fi
+
+          git config user.name "$GIT_AUTHOR_NAME"
+          git config user.email "$GIT_AUTHOR_EMAIL"
+
+          git add protfolio.pdf || true
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+
+          git commit -m "chore: update protfolio.pdf [skip ci]"
+
+          # push back to the same branch
+          git push origin "${{ github.ref_name }}"
